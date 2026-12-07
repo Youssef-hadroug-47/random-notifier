@@ -35,8 +35,11 @@ usage() {
 ${APP_NAME} - periodic desktop notifications
 
 Usage:
+  $(basename "$0") is-enabled          is the running daemon enabled
+  $(basename "$0") disable             disable the running daemon
+  $(basename "$0") enable              enable the running daemon
   $(basename "$0") start [json-file]   Start the notification daemon
-  $(basename "$0") exit                Stop the running daemon
+  $(basename "$0") stop                Stop the running daemon
   $(basename "$0") status              Show whether the daemon is running
   $(basename "$0") logs                Show app logs
 
@@ -204,6 +207,21 @@ daemon_loop() {
     done
 }
 
+cmd_is_enabled() {
+  systemctl --user is-enabled notifier.service
+}
+
+cmd_enable() {
+  systemctl --user enable notifier.service &> /dev/null;  
+  is_enabled=$(systemctl --user is-enabled notifier.service 2> /dev/null)
+  if [[ $is_enabled == "enabled" ]]; then
+    echo "$APP_NAME is enabled"
+    log "$APP_NAME is enabled"
+  else 
+    echo "Error, try notifier logs"
+  fi
+}
+
 cmd_start() {
     
     load_config
@@ -262,7 +280,20 @@ cmd_start() {
 
 }
 
-cmd_exit() {
+cmd_disable() {
+
+  systemctl --user disable notifier.service &> /dev/null;  
+  is_enabled=$(systemctl --user is-enabled notifier.service 2> /dev/null)
+  if [[ $is_enabled == "disabled" ]]; then
+    echo "$APP_NAME is disabled"
+    log "$APP_NAME is disabled"
+  else 
+    echo "Error, try notifier logs"
+  fi
+}
+
+
+cmd_stop() {
     if is_running; then
         local pid
         pid="$(cat "${PID_FILE}")"
@@ -283,6 +314,7 @@ cmd_exit() {
 }
 
 cmd_status() {
+    echo $APP_NAME is $(cmd_is_enabled)
     if is_running; then
         load_config
         echo "${APP_NAME} is running (PID $(cat "${PID_FILE}"))."
@@ -304,8 +336,17 @@ main() {
             shift
             cmd_start "$@"
             ;;
-        exit|stop)
-            cmd_exit
+        enable)
+            cmd_enable
+            ;;
+        disable)
+            cmd_disable
+            ;;
+        is-enabled)
+            cmd_is_enabled
+            ;;
+        stop)
+            cmd_stop
             ;;
         status)
             cmd_status
